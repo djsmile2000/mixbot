@@ -1,0 +1,6 @@
+numpy
+scipy
+librosa
+imageio-ffmpeg
+telethon
+cryptg
