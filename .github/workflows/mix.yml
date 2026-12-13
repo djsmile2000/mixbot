@@ -1,1 +1,64 @@
-
+name: mix
+run-name: mix ${{ inputs.chat_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      chat_id:
+        description: "Telegram chat id"
+        required: true
+      tracks:
+        description: "JSON зі списком треків (формує Worker)"
+        required: true
+      keep:
+        description: "1 = лишити порядок надсилання"
+        default: "0"
+concurrency:
+  group: mix-${{ inputs.chat_id }}
+  cancel-in-progress: false
+jobs:
+  mix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      TORCH_HOME: /home/runner/cache/torch
+      XDG_CACHE_HOME: /home/runner/cache
+      IMAGEIO_FFMPEG_EXE: /usr/bin/ffmpeg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libsndfile1
+      - name: Python packages
+        run: |
+          pip install -r requirements-ci.txt
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install https://github.com/CPJKU/beat_this/archive/main.zip
+      - name: Cache beat_this model
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/cache
+          key: beat-this-model-v1
+      - name: Preload model
+        run: python -c "from beat_this.inference import File2Beats; File2Beats(checkpoint_path='final0', device='cpu', dbn=False)" || echo "model not preloaded"
+      - name: Mix
+        run: python -u run_mix.py
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          CHAT_ID: ${{ inputs.chat_id }}
+          TRACKS: ${{ inputs.tracks }}
+          KEEP: ${{ inputs.keep }}
+          BITRATE: "320k"
+      - name: Notify on cancel
+        if: cancelled()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ inputs.chat_id }}
+        run: |
+          curl -s "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            -d chat_id="${CHAT_ID}" -d text="Скасовано."
