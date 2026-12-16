@@ -66,8 +66,8 @@ async def fetch_track(client, tr: dict, dest: Path):
 
 
 async def main():
-    client = TelegramClient(str(ROOT / "bot"), int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
     ROOT.mkdir(parents=True, exist_ok=True)
+    client = TelegramClient(str(ROOT / "bot"), int(os.environ["TG_API_ID"]), os.environ["TG_API_HASH"])
     await client.start(bot_token=TOKEN)
     status = await client.send_message(CHAT, f"⏳ Скачую треки: {len(TRACKS)}...")
 
